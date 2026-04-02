@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Insights – Finance Dashboard</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!--NAVIGATION BAR-->
+  <nav>
+    <div class="nav-inner">
+      <a class="nav-logo" href="index.html">Finance<span>.</span></a>
+
+      <button class="nav-toggle" id="nav-toggle" aria-label="Open menu">
+        <span></span><span></span><span></span>
+      </button>
+
+      <ul class="nav-links" id="nav-links">
+        <li><a href="index.html"        >Dashboard</a></li>
+        <li><a href="transactions.html" >Transactions</a></li>
+        <li><a href="insights.html"     class="active">Insights</a></li>
+      </ul>
+
+      <div class="nav-role">
+        <label for="role-selector">Role:</label>
+        <select id="role-selector">
+          <option value="viewer">Viewer</option>
+          <option value="admin">Admin</option>
+        </select>
+        <span class="role-badge role-viewer" id="role-badge">Viewer</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT-->
+  <main>
+    <div class="container">
+
+      <!-- Page heading -->
+      <div class="page-header">
+        <h1>Financial Insights</h1>
+        <p>Smart summaries calculated from your transaction data.</p>
+      </div>
+
+      <!-- ── Four insight cards ── -->
+      <!-- insights.js fills this div -->
+      <div class="insights-grid" id="insights-container">
+        <!-- Loading placeholder -->
+        <div class="insight-card">
+          <div class="insight-icon">⏳</div>
+          <div class="insight-body">
+            <p class="insight-title">Loading…</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Category Breakdown (horizontal bar chart) ── -->
+      <div class="card breakdown-card">
+        <h2>Spending Breakdown by Category</h2>
+        <div id="breakdown-bars">
+          <!-- Filled by JS below -->
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Footer-->
+  <footer>
+    <p>Finance Dashboard &copy; <span id="footer-year"></span> &mdash; Built with plain HTML, CSS &amp; JS</p>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/insights.js"></script>
+
+  <script>
+    // Colours reused from charts.js palette (no Chart.js needed here)
+    const BAR_COLORS = {
+      Food:      "#f4a261",
+      Travel:    "#457b9d",
+      Shopping:  "#9b59b6",
+      Bills:     "#e9c46a",
+      Health:    "#e76f51",
+    };
+    const DEFAULT_COLOR = "#adb5bd";
+
+    // ── Build the horizontal bar breakdown ───
+    function renderBreakdown() {
+      const expenses = appState.transactions.filter(t => t.type === "expense");
+      if (expenses.length === 0) {
+        document.getElementById("breakdown-bars").innerHTML =
+          `<p style="color:var(--text-muted);">No expense data available.</p>`;
+        return;
+      }
+
+      // Total up each category
+      const totals = {};
+      expenses.forEach(t => {
+        totals[t.category] = (totals[t.category] || 0) + t.amount;
+      });
+
+      const maxValue = Math.max(...Object.values(totals));
+
+      // Sort by amount descending
+      const sorted = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+
+      document.getElementById("breakdown-bars").innerHTML = sorted.map(([cat, amount]) => {
+        const pct   = Math.round((amount / maxValue) * 100);
+        const color = BAR_COLORS[cat] || DEFAULT_COLOR;
+        return `
+          <div class="breakdown-row">
+            <span class="breakdown-label">${cat}</span>
+            <div class="breakdown-bar-wrap">
+              <div class="breakdown-bar" style="width: ${pct}%; background: ${color};"></div>
+            </div>
+            <span class="breakdown-amount">${formatCurrency(amount)}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // ── Run on page load ───
+    document.addEventListener("DOMContentLoaded", function () {
+      document.getElementById("footer-year").textContent = new Date().getFullYear();
+
+      // Mobile nav
+      document.getElementById("nav-toggle").addEventListener("click", function () {
+        document.getElementById("nav-links").classList.toggle("open");
+      });
+
+      renderBreakdown();
+      // Important Note: renderInsights() is called automatically by insights.js
+    });
+  </script>
+
+</body>
+</html>

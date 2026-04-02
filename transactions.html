@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transactions – Finance Dashboard</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- NAVIGATION BAR -->
+  <nav>
+    <div class="nav-inner">
+      <a class="nav-logo" href="index.html">Finance<span>.</span></a>
+
+      <button class="nav-toggle" id="nav-toggle" aria-label="Open menu">
+        <span></span><span></span><span></span>
+      </button>
+
+      <ul class="nav-links" id="nav-links">
+        <li><a href="index.html"        >Dashboard</a></li>
+        <li><a href="transactions.html" class="active">Transactions</a></li>
+        <li><a href="insights.html"     >Insights</a></li>
+      </ul>
+
+      <div class="nav-role">
+        <label for="role-selector">Role:</label>
+        <select id="role-selector">
+          <option value="viewer">Viewer</option>
+          <option value="admin">Admin</option>
+        </select>
+        <span class="role-badge role-viewer" id="role-badge">Viewer</span>
+      </div>
+    </div>
+  </nav>
+
+  <!--MAIN CONTENT -->
+  <main>
+    <div class="container">
+
+      <!-- Page heading + Add button (admin only) -->
+      <div class="flex-between page-header">
+        <div>
+          <h1>Transactions</h1>
+          <p>Browse, search and manage all your transactions.</p>
+        </div>
+        <!-- Only Admins see the Add button -->
+        <button class="btn btn-add admin-only" id="open-modal-btn">+ Add Transaction</button>
+        <!-- Viewers see a friendly read-only notice -->
+        <span class="viewer-only" style="font-size:0.82rem; color:var(--text-muted);">
+          👁 View-only mode
+        </span>
+      </div>
+
+      <!-- ── Filter / Search Bar ── -->
+      <div class="filter-bar">
+        <!-- Live search -->
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Search by category or amount…"
+        />
+
+        <!-- Category dropdown -->
+        <select id="category-filter">
+          <option value="all">All Categories</option>
+          <option value="Salary">Salary</option>
+          <option value="Freelance">Freelance</option>
+          <option value="Food">Food</option>
+          <option value="Travel">Travel</option>
+          <option value="Shopping">Shopping</option>
+          <option value="Bills">Bills</option>
+          <option value="Health">Health</option>
+        </select>
+
+        <!-- Sort field -->
+        <select id="sort-by">
+          <option value="date">Sort by Date</option>
+          <option value="amount">Sort by Amount</option>
+        </select>
+
+        <!-- Sort direction -->
+        <select id="sort-dir">
+          <option value="desc">Newest / Highest First</option>
+          <option value="asc">Oldest / Lowest First</option>
+        </select>
+      </div>
+
+      <!-- ── Transactions Table ──-->
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Date</th>
+              <th>Category</th>
+              <th>Type</th>
+              <th>Amount</th>
+              <!-- Actions column only shown to admins -->
+              <th class="admin-only">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="transactions-tbody">
+            <!-- Populated by renderTransactions() in JS below -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Row count -->
+      <p id="row-count" style="margin-top: 12px; font-size: 0.82rem; color: var(--text-muted);">
+        Loading…
+      </p>
+
+    </div>
+  </main>
+
+  <!-- ADD TRANSACTION MODAL  (admin only) -->
+  <div class="modal-overlay" id="modal-overlay">
+    <div class="modal">
+      <button class="modal-close" id="close-modal-btn" aria-label="Close">✕</button>
+      <h2>Add Transaction</h2>
+
+      <!-- We use divs + buttons, NOT a <form> tag, to avoid page reload -->
+      <div class="form-group">
+        <label for="f-date">Date</label>
+        <input type="date" id="f-date" />
+      </div>
+
+      <div class="form-group">
+        <label for="f-category">Category</label>
+        <select id="f-category">
+          <option value="Salary">Salary</option>
+          <option value="Freelance">Freelance</option>
+          <option value="Food">Food</option>
+          <option value="Travel">Travel</option>
+          <option value="Shopping">Shopping</option>
+          <option value="Bills">Bills</option>
+          <option value="Health">Health</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="f-type">Type</label>
+        <select id="f-type">
+          <option value="income">Income</option>
+          <option value="expense">Expense</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="f-amount">Amount ($)</label>
+        <input type="number" id="f-amount" min="0.01" step="0.01" placeholder="0.00" />
+      </div>
+
+      <div class="form-actions">
+        <button class="btn-cancel" id="cancel-modal-btn">Cancel</button>
+        <button class="btn btn-add" id="save-transaction-btn">Save Transaction</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER-->
+  <footer>
+    <p>Finance Dashboard &copy; <span id="footer-year"></span> &mdash; Built with plain HTML, CSS &amp; JS</p>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+
+  <script>
+    // ────────────────────────────────────────────────────────
+    //  renderTransactions()
+    //  Reads the current filters from appState, applies them,
+    //  and writes the result into the table.
+    // ────────────────────────────────────────────────────────
+    function renderTransactions() {
+      const list  = getFilteredTransactions();
+      const tbody = document.getElementById("transactions-tbody");
+      const isAdmin = appState.currentRole === "admin";
+
+      // Update row count
+      document.getElementById("row-count").textContent =
+        `Showing ${list.length} transaction${list.length !== 1 ? "s" : ""}`;
+
+      // Empty state
+      if (list.length === 0) {
+        tbody.innerHTML = `
+          <tr><td colspan="6">
+            <div class="empty-state">
+              <div class="empty-icon">🔍</div>
+              <p>No transactions match your search.</p>
+            </div>
+          </td></tr>`;
+        return;
+      }
+
+      // Build a row for each transaction
+      tbody.innerHTML = list.map((t, i) => `
+        <tr>
+          <td style="color:var(--text-muted); font-size:0.82rem;">${i + 1}</td>
+          <td>${formatDate(t.date)}</td>
+          <td><span class="category-badge">${t.category}</span></td>
+          <td><span class="type-pill ${t.type}">${t.type}</span></td>
+          <td class="amount-cell ${t.type}">
+            ${t.type === "expense" ? "−" : "+"}${formatCurrency(t.amount)}
+          </td>
+          <!-- Action buttons: admins can edit/delete; viewer sees nothing here -->
+          <td class="admin-only" style="display:${isAdmin ? "" : "none"}">
+            <button class="btn btn-edit"   onclick="editTransaction(${t.id})">Edit</button>
+            <button class="btn btn-delete" onclick="deleteTransaction(${t.id})">Delete</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    // ── Very simple edit: just prompt for new amount ──
+    function editTransaction(id) {
+      if (appState.currentRole !== "admin") return;
+      const t = appState.transactions.find(x => x.id === id);
+      if (!t) return;
+      const newAmount = prompt(`Edit amount for ${t.category} (current: $${t.amount}):`, t.amount);
+      if (newAmount === null) return;           // user cancelled
+      const parsed = parseFloat(newAmount);
+      if (isNaN(parsed) || parsed <= 0) { alert("Please enter a valid amount."); return; }
+      t.amount = parsed;                        // update state
+      renderTransactions();                     // re-render
+    }
+
+    // ── Delete a transaction by id ───
+    function deleteTransaction(id) {
+      if (appState.currentRole !== "admin") return;
+      if (!confirm("Delete this transaction?")) return;
+      // Filter it out of state
+      appState.transactions = appState.transactions.filter(t => t.id !== id);
+      renderTransactions();
+    }
+
+    // ── Modal open / close helpers ───
+    function openModal() {
+      document.getElementById("modal-overlay").classList.add("open");
+      // Pre-fill date to today
+      document.getElementById("f-date").value = new Date().toISOString().split("T")[0];
+    }
+    function closeModal() {
+      document.getElementById("modal-overlay").classList.remove("open");
+    }
+
+    // ── Save a new transaction from modal inputs ───
+    function saveNewTransaction() {
+      const date     = document.getElementById("f-date").value;
+      const category = document.getElementById("f-category").value;
+      const type     = document.getElementById("f-type").value;
+      const amount   = parseFloat(document.getElementById("f-amount").value);
+
+      // Basic validation
+      if (!date)           { alert("Please pick a date.");              return; }
+      if (isNaN(amount) || amount <= 0) { alert("Please enter a valid amount."); return; }
+
+      // Create new transaction object
+      const newId = appState.transactions.length
+        ? Math.max(...appState.transactions.map(t => t.id)) + 1
+        : 1;
+
+      appState.transactions.push({ id: newId, date, amount, category, type });
+
+      // Reset form & close
+      document.getElementById("f-amount").value = "";
+      closeModal();
+      renderTransactions();
+    }
+
+    // ── Wire up event listeners once DOM is loaded ───
+    document.addEventListener("DOMContentLoaded", function () {
+      document.getElementById("footer-year").textContent = new Date().getFullYear();
+
+      // Mobile nav toggle
+      document.getElementById("nav-toggle").addEventListener("click", function () {
+        document.getElementById("nav-links").classList.toggle("open");
+      });
+
+      // Filter controls → update state → re-render
+      document.getElementById("search-input").addEventListener("input", function () {
+        appState.filters.search = this.value;
+        renderTransactions();
+      });
+
+      document.getElementById("category-filter").addEventListener("change", function () {
+        appState.filters.category = this.value;
+        renderTransactions();
+      });
+
+      document.getElementById("sort-by").addEventListener("change", function () {
+        appState.filters.sortBy = this.value;
+        renderTransactions();
+      });
+
+      document.getElementById("sort-dir").addEventListener("change", function () {
+        appState.filters.sortDir = this.value;
+        renderTransactions();
+      });
+
+      // Modal controls
+      document.getElementById("open-modal-btn").addEventListener("click", openModal);
+      document.getElementById("close-modal-btn").addEventListener("click", closeModal);
+      document.getElementById("cancel-modal-btn").addEventListener("click", closeModal);
+      document.getElementById("save-transaction-btn").addEventListener("click", saveNewTransaction);
+
+      // Close modal when clicking the dark backdrop
+      document.getElementById("modal-overlay").addEventListener("click", function (e) {
+        if (e.target === this) closeModal();
+      });
+
+      // Initial render
+      renderTransactions();
+    });
+  </script>
+
+</body>
+</html>
